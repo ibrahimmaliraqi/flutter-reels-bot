@@ -1,50 +1,65 @@
+
 name: Build Flutter Reel
 
 on:
   workflow_dispatch:
-  schedule:
-    - cron: "0 9 */2 * *"
+    inputs:
+      topic:
+        description: "عنوان الدرس"
+        required: true
+        default: "استخدام Provider في Flutter"
+      script:
+        description: "نص السكريبت"
+        required: true
+        default: "في هذا الدرس سنتعلم كيفية استخدام Provider لإدارة الحالة في Flutter."
 
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v5
+      - name: سحب الكود
+        uses: actions/checkout@v6
 
-      - name: Setup Python
+      - name: تثبيت Python و Edge-TTS
         uses: actions/setup-python@v6
         with:
           python-version: "3.11"
+      - run: pip install edge-tts
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v6
+      - name: تثبيت Node.js
+        uses: actions/setup-node@v7
         with:
           node-version: "22"
-          cache: "npm"
 
-      - name: Install system dependencies
+      - name: تثبيت FFmpeg و jq
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg jq
+
+      - name: توليد الصوت
         run: |
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg jq
+          mkdir -p remotion-reel/public
+          python scripts/tts.py --text "${{ github.event.inputs.script }}" --out remotion-reel/public/voice.mp3
 
-      - name: Install Python dependencies
+      - name: حساب مدة الفيديو حسب الصوت
+        id: dur
         run: |
-          python -m pip install --upgrade pip
-          pip install edge-tts
+          SEC=$(ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 remotion-reel/public/voice.mp3)
+          FRAMES=$(python -c "import math; print(max(30, math.ceil(float('$SEC') * 30)) - 1)")
+          echo "frames=$FRAMES" >> $GITHUB_OUTPUT
 
-      - name: Install Node dependencies
-        run: npm ci
+      - name: تثبيت حزم Remotion
+        working-directory: remotion-reel
+        run: npm install
 
-      - name: Build Remotion video
+      - name: رندرة الفيديو
+        working-directory: remotion-reel
         run: |
-          npx remotion render
+          mkdir -p out
+          PROPS=$(jq -n --arg t "${{ github.event.inputs.topic }}" --arg s "${{ github.event.inputs.script }}" '{topic:$t, script:$s, audioFile:"voice.mp3"}')
+          npx remotion render src/index.ts FlutterReel out/raw.mp4 --frames=0-${{ steps.dur.outputs.frames }} --props="$PROPS"
+          ffmpeg -y -i out/raw.mp4 -c:v libx264 -pix_fmt yuv420p -c:a aac -movflags +faststart out/reel.mp4
 
-      - name: Upload video artifact
-        uses: actions/upload-artifact@v6
+      - name: رفع الفيديو
+        uses: actions/upload-artifact@v7
         with:
-          name: flutter-reel
-          path: out/
-          if-no-files-found: error
-          retention-days: 7
+          name: reel-video
+          path: remotion-reel/out/reel.mp4
