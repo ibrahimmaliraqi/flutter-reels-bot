@@ -1,3 +1,4 @@
+
 name: Build Flutter Reel
 
 on:
@@ -15,6 +16,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - name: سحب الكود
         uses: actions/checkout@v6
@@ -24,7 +26,8 @@ jobs:
         with:
           python-version: "3.11"
 
-      - run: pip install edge-tts
+      - name: تثبيت Edge-TTS
+        run: pip install edge-tts
 
       - name: تثبيت Node.js
         uses: actions/setup-node@v6
@@ -57,30 +60,52 @@ jobs:
       - name: توليد الصوت
         run: |
           mkdir -p remotion-reel/public
-          python scripts/tts.py --text "${{ github.event.inputs.script }}" --out remotion-reel/public/voice.mp3
+          python scripts/tts.py \
+            --text "${{ github.event.inputs.script }}" \
+            --out remotion-reel/public/voice.mp3
+
       - name: حساب مدة الفيديو حسب الصوت
         id: dur
         run: |
-          SEC=$(ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 remotion-reel/public/voice.mp3)
+          SEC=$(ffprobe -v error \
+            -show_entries format=duration \
+            -of default=noprint_wrappers=1:nokey=1 \
+            remotion-reel/public/voice.mp3)
+
           FRAMES=$(python -c "import math; print(max(30, math.ceil(float('$SEC') * 30) - 1))")
+
           echo "frames=$FRAMES" >> $GITHUB_OUTPUT
 
       - name: تثبيت حزم Remotion
         working-directory: remotion-reel
         run: npm install
 
+      - name: فحص إصدارات Remotion
+        working-directory: remotion-reel
+        run: npx remotion versions
+
       - name: رندرة الفيديو
         working-directory: remotion-reel
         run: |
           mkdir -p out
-          PROPS=$(jq -n --arg t "${{ github.event.inputs.topic }}" --arg s "${{ github.event.inputs.script }}" '{topic:$t, script:$s, audioFile:"voice.mp3"}')
-            npx remotion render src/index.ts FlutterReel out/raw.mp4 \
+
+          PROPS=$(jq -n \
+            --arg t "${{ github.event.inputs.topic }}" \
+            --arg s "${{ github.event.inputs.script }}" \
+            '{topic:$t, script:$s, audioFile:"voice.mp3"}')
+
+          npx remotion render src/index.ts FlutterReel out/raw.mp4 \
             --frames=0-${{ steps.dur.outputs.frames }} \
             --props="$PROPS" \
             --concurrency=1 \
             --log=verbose
 
-          ffmpeg -y -i out/raw.mp4 -c:v libx264 -pix_fmt yuv420p -c:a aac -movflags +faststart out/reel.mp4
+          ffmpeg -y -i out/raw.mp4 \
+            -c:v libx264 \
+            -pix_fmt yuv420p \
+            -c:a aac \
+            -movflags +faststart \
+            out/reel.mp4
 
       - name: رفع الفيديو
         uses: actions/upload-artifact@v6
