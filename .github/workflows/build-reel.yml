@@ -17,16 +17,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: سحب الكود
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: تثبيت Python و Edge-TTS
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: "3.11"
+
       - run: pip install edge-tts
 
       - name: تثبيت Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: "22"
 
@@ -46,7 +47,7 @@ jobs:
         id: dur
         run: |
           SEC=$(ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 remotion-reel/public/voice.mp3)
-          FRAMES=$(python -c "import math; print(max(30, math.ceil(float('$SEC') * 30)))")
+          FRAMES=$(python -c "import math; print(max(30, math.ceil(float('$SEC') * 30) - 1)")
           echo "frames=$FRAMES" >> $GITHUB_OUTPUT
 
       - name: تثبيت حزم Remotion والمتصفح
@@ -64,11 +65,14 @@ jobs:
             --frames=0-${{ steps.dur.outputs.frames }} \
             --props="$PROPS" \
             --concurrency=1 \
-            --gl=angle
+            --gl=swangle
+
           ffmpeg -y -i out/raw.mp4 -c:v libx264 -pix_fmt yuv420p -c:a aac -movflags +faststart out/reel.mp4
 
       - name: رفع الفيديو
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: reel-video
           path: remotion-reel/out/reel.mp4
+          if-no-files-found: error
+          retention-days: 7
