@@ -32,7 +32,7 @@ jobs:
         run: pip install edge-tts
 
       - name: تثبيت Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: "22"
 
@@ -62,10 +62,13 @@ jobs:
             libatk-bridge2.0-0
 
       - name: توليد الصوت
+        env:
+          SCRIPT: ${{ github.event.inputs.script }}
         run: |
           mkdir -p remotion-reel/public
+
           python scripts/tts.py \
-            --text "${{ github.event.inputs.script }}" \
+            --text "$SCRIPT" \
             --out remotion-reel/public/voice.mp3
 
       - name: حساب مدة الفيديو حسب الصوت
@@ -78,11 +81,11 @@ jobs:
 
           FRAMES=$(python -c "import math; print(max(30, math.ceil(float('$SEC') * 30) - 1))")
 
-          echo "frames=$FRAMES" >> $GITHUB_OUTPUT
+          echo "frames=$FRAMES" >> "$GITHUB_OUTPUT"
 
       - name: تثبيت حزم Remotion
         working-directory: remotion-reel
-        run: npm install
+        run: npm ci
 
       - name: فحص إصدارات Remotion
         working-directory: remotion-reel
@@ -90,19 +93,22 @@ jobs:
 
       - name: رندرة الفيديو
         working-directory: remotion-reel
+        env:
+          TOPIC: ${{ github.event.inputs.topic }}
+          SCRIPT: ${{ github.event.inputs.script }}
         run: |
           mkdir -p out
 
           PROPS=$(jq -n \
-            --arg t "${{ github.event.inputs.topic }}" \
-            --arg s "${{ github.event.inputs.script }}" \
+            --arg t "$TOPIC" \
+            --arg s "$SCRIPT" \
             '{topic:$t, script:$s, audioFile:"voice.mp3"}')
 
-          xvfb-run -a dbus-run-session -- npx remotion render src/index.ts FlutterReel out/raw.mp4 \
+          xvfb-run -a dbus-run-session -- npx remotion render \
+            src/index.ts FlutterReel out/raw.mp4 \
             --frames=0-${{ steps.dur.outputs.frames }} \
             --props="$PROPS" \
             --concurrency=1 \
-            --gl=angle \
             --log=verbose
 
           ffmpeg -y -i out/raw.mp4 \
@@ -126,3 +132,4 @@ jobs:
           tag_name: reel-${{ github.run_id }}
           name: Reel ${{ github.run_id }}
           files: remotion-reel/out/reel.mp4
+          fail_on_unmatched_files: true
