@@ -42,12 +42,11 @@ jobs:
         run: |
           mkdir -p remotion-reel/public
           python scripts/tts.py --text "${{ github.event.inputs.script }}" --out remotion-reel/public/voice.mp3
-
       - name: حساب مدة الفيديو حسب الصوت
         id: dur
         run: |
           SEC=$(ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 remotion-reel/public/voice.mp3)
-          FRAMES=$(python -c "import math; print(max(30, math.ceil(float('$SEC') * 30) - 1)")
+          FRAMES=$(python -c "import math; print(max(30, math.ceil(float('$SEC') * 30) - 1))")
           echo "frames=$FRAMES" >> $GITHUB_OUTPUT
 
       - name: تثبيت حزم Remotion والمتصفح
