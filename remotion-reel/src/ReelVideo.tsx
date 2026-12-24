@@ -1,21 +1,45 @@
+
 import React from "react";
-import { AbsoluteFill, Audio, staticFile, useCurrentFrame, useVideoConfig, interpolate } from "remotion";
+import {
+  AbsoluteFill,
+  Audio,
+  staticFile,
+  useCurrentFrame,
+  useVideoConfig,
+  interpolate,
+} from "remotion";
 
 export type ReelProps = {
   topic: string;
   script: string;
   audioFile: string;
+  durationInFrames: number;
 };
 
-export const ReelVideo: React.FC<ReelProps> = ({ topic, script, audioFile }) => {
+export const ReelVideo: React.FC<ReelProps> = ({
+  topic,
+  script,
+  audioFile,
+}) => {
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
 
-  const titleOpacity = interpolate(frame, [0, fps * 0.6], [0, 1], { extrapolateRight: "clamp" });
-  const scrollY = interpolate(frame, [fps * 1, durationInFrames], [0, -320], {
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-  });
+  const titleOpacity = interpolate(
+    frame,
+    [0, fps * 0.6],
+    [0, 1],
+    { extrapolateRight: "clamp" }
+  );
+
+  const scrollY = interpolate(
+    frame,
+    [fps * 1, durationInFrames],
+    [0, -320],
+    {
+      extrapolateLeft: "clamp",
+      extrapolateRight: "clamp",
+    }
+  );
 
   return (
     <AbsoluteFill
@@ -39,8 +63,25 @@ export const ReelVideo: React.FC<ReelProps> = ({ topic, script, audioFile }) => 
           backgroundColor: "#111827",
         }}
       >
-        <div style={{ color: "#38bdf8", fontSize: 28, marginBottom: 10 }}>Flutter Reel</div>
-        <h1 style={{ fontSize: 52, lineHeight: 1.35, margin: 0 }}>{topic}</h1>
+        <div
+          style={{
+            color: "#38bdf8",
+            fontSize: 28,
+            marginBottom: 10,
+          }}
+        >
+          Flutter Reel
+        </div>
+
+        <h1
+          style={{
+            fontSize: 52,
+            lineHeight: 1.35,
+            margin: 0,
+          }}
+        >
+          {topic}
+        </h1>
       </div>
 
       <div style={{ overflow: "hidden", height: 980 }}>
@@ -56,7 +97,15 @@ export const ReelVideo: React.FC<ReelProps> = ({ topic, script, audioFile }) => 
         </p>
       </div>
 
-      <div style={{ fontSize: 26, color: "#94a3b8", textAlign: "center" }}>Flutter Tips</div>
+      <div
+        style={{
+          fontSize: 26,
+          color: "#94a3b8",
+          textAlign: "center",
+        }}
+      >
+        Flutter Tips
+      </div>
     </AbsoluteFill>
   );
 };
