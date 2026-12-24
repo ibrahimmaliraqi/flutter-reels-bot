@@ -1,6 +1,6 @@
 
 import React from "react";
-import { Composition, getAudioDurationInSeconds } from "remotion";
+import { Composition } from "remotion";
 import { ReelVideo, ReelProps } from "./ReelVideo";
 
 export const RemotionRoot: React.FC = () => {
@@ -16,14 +16,11 @@ export const RemotionRoot: React.FC = () => {
         topic: "استخدام Provider في Flutter",
         script: "في هذا الدرس نتعلم Provider...",
         audioFile: "voice.mp3",
+        durationInFrames: 900,
       }}
-      calculateMetadata={async ({ props }) => {
-        const duration = await getAudioDurationInSeconds(
-          `public/${props.audioFile}`
-        );
-
+      calculateMetadata={({ props }) => {
         return {
-          durationInFrames: Math.max(30, Math.ceil(duration * 30)),
+          durationInFrames: props.durationInFrames,
         };
       }}
     />
