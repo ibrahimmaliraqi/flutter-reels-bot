@@ -1,1 +1,33 @@
+name: Test TTS
 
+on:
+  workflow_dispatch:
+    inputs:
+      script:
+        description: "النص اللي تريد تحوله لصوت"
+        required: true
+        default: "أهلاً بكم في درس Flutter اليوم حول Provider"
+
+jobs:
+  make-voice:
+    runs-on: ubuntu-latest
+    steps:
+      - name: سحب الكود
+        uses: actions/checkout@v4
+
+      - name: تثبيت Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: تثبيت edge-tts
+        run: pip install edge-tts
+
+      - name: توليد الصوت
+        run: python scripts/tts.py --text "${{ github.event.inputs.script }}" --out voice.mp3
+
+      - name: رفع ملف الصوت للتحميل
+        uses: actions/upload-artifact@v4
+        with:
+          name: voice-output
+          path: voice.mp3
