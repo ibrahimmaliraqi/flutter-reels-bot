@@ -89,7 +89,7 @@ jobs:
 
       - name: تثبيت حزم Remotion
         working-directory: remotion-reel
-        run: npm ci
+        run: npm install
 
       - name: فحص إصدارات Remotion
         working-directory: remotion-reel
