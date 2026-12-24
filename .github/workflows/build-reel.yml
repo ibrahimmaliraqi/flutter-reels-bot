@@ -49,11 +49,9 @@ jobs:
           FRAMES=$(python -c "import math; print(max(30, math.ceil(float('$SEC') * 30) - 1))")
           echo "frames=$FRAMES" >> $GITHUB_OUTPUT
 
-      - name: تثبيت حزم Remotion والمتصفح
+      - name: تثبيت حزم Remotion
         working-directory: remotion-reel
-        run: |
-          npm install
-          npx remotion browser ensure
+        run: npm install
 
       - name: رندرة الفيديو
         working-directory: remotion-reel
