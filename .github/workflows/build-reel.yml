@@ -15,6 +15,17 @@ on:
         description: "نص السكريبت"
         required: true
         default: "في هذا الدرس سنتعلم كيفية استخدام Provider لإدارة الحالة في Flutter."
+      code:
+        description: "كود Flutter"
+        required: true
+        default: |
+          void main() {
+            runApp(const MyApp());
+          }
+      code_explanation:
+        description: "شرح الكود بصيغة JSON"
+        required: false
+        default: "[]"
 
 jobs:
   build:
@@ -41,38 +52,24 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            ffmpeg \
-            jq \
-            dbus-x11 \
-            xvfb \
-            fonts-noto-core \
-            fonts-dejavu-core \
-            libnss3 \
-            libdbus-1-3 \
-            libatk1.0-0 \
-            libasound2t64 \
-            libxrandr2 \
-            libxkbcommon-dev \
-            libxfixes3 \
-            libxcomposite1 \
-            libxdamage1 \
-            libgbm-dev \
-            libcups2 \
-            libcairo2 \
-            libpango-1.0-0 \
-            libatk-bridge2.0-0
+            ffmpeg jq dbus-x11 xvfb \
+            fonts-noto-core fonts-dejavu-core \
+            libnss3 libdbus-1-3 libatk1.0-0 \
+            libasound2t64 libxrandr2 libxkbcommon-dev \
+            libxfixes3 libxcomposite1 libxdamage1 \
+            libgbm-dev libcups2 libcairo2 \
+            libpango-1.0-0 libatk-bridge2.0-0
 
       - name: توليد الصوت
         env:
           SCRIPT: ${{ github.event.inputs.script }}
         run: |
           mkdir -p remotion-reel/public
-
           python scripts/tts.py \
             --text "$SCRIPT" \
             --out remotion-reel/public/voice.mp3
 
-      - name: حساب مدة الفيديو حسب الصوت
+      - name: حساب مدة الفيديو
         id: dur
         run: |
           SEC=$(ffprobe -v error \
@@ -80,12 +77,8 @@ jobs:
             -of default=noprint_wrappers=1:nokey=1 \
             remotion-reel/public/voice.mp3)
 
-          FRAMES=$(python -c "import math; print(max(30, math.ceil(float('$SEC') * 30)) )")
-
+          FRAMES=$(python -c "import math; print(max(30, math.ceil(float('$SEC') * 30)))")
           echo "frames=$FRAMES" >> "$GITHUB_OUTPUT"
-
-          echo "Audio duration: $SEC seconds"
-          echo "Video frames: $FRAMES"
 
       - name: تثبيت حزم Remotion
         working-directory: remotion-reel
@@ -100,6 +93,8 @@ jobs:
         env:
           TOPIC: ${{ github.event.inputs.topic }}
           SCRIPT: ${{ github.event.inputs.script }}
+          CODE: ${{ github.event.inputs.code }}
+          CODE_EXPLANATION: ${{ github.event.inputs.code_explanation }}
           DURATION_FRAMES: ${{ steps.dur.outputs.frames }}
         run: |
           mkdir -p out
@@ -107,10 +102,14 @@ jobs:
           PROPS=$(jq -n \
             --arg t "$TOPIC" \
             --arg s "$SCRIPT" \
+            --arg c "$CODE" \
+            --argjson e "$CODE_EXPLANATION" \
             --argjson d "$DURATION_FRAMES" \
             '{
               topic: $t,
               script: $s,
+              code: $c,
+              codeExplanation: $e,
               audioFile: "voice.mp3",
               durationInFrames: $d
             }')
