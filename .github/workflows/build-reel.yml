@@ -11,10 +11,12 @@ on:
         description: "عنوان الدرس"
         required: true
         default: "استخدام Provider في Flutter"
+
       script:
         description: "نص السكريبت"
         required: true
         default: "في هذا الدرس سنتعلم كيفية استخدام Provider لإدارة الحالة في Flutter."
+
       code:
         description: "كود Flutter"
         required: true
@@ -22,10 +24,16 @@ on:
           void main() {
             runApp(const MyApp());
           }
+
       code_explanation:
         description: "شرح الكود بصيغة JSON"
         required: false
-        default: "[]"
+        default: '[]'
+
+      visual_result:
+        description: "وصف النتيجة المرئية"
+        required: false
+        default: "واجهة تطبيق Flutter بسيطة."
 
 jobs:
   build:
@@ -65,6 +73,7 @@ jobs:
           SCRIPT: ${{ github.event.inputs.script }}
         run: |
           mkdir -p remotion-reel/public
+
           python scripts/tts.py \
             --text "$SCRIPT" \
             --out remotion-reel/public/voice.mp3
@@ -77,7 +86,8 @@ jobs:
             -of default=noprint_wrappers=1:nokey=1 \
             remotion-reel/public/voice.mp3)
 
-          FRAMES=$(python -c "import math; print(max(30, math.ceil(float('$SEC') * 30)))")
+          FRAMES=$(python -c "import math; print(max(30, math.ceil(float('$SEC') * 30))")
+
           echo "frames=$FRAMES" >> "$GITHUB_OUTPUT"
 
       - name: تثبيت حزم Remotion
@@ -95,7 +105,9 @@ jobs:
           SCRIPT: ${{ github.event.inputs.script }}
           CODE: ${{ github.event.inputs.code }}
           CODE_EXPLANATION: ${{ github.event.inputs.code_explanation }}
+          VISUAL_RESULT: ${{ github.event.inputs.visual_result }}
           DURATION_FRAMES: ${{ steps.dur.outputs.frames }}
+
         run: |
           mkdir -p out
 
@@ -104,12 +116,14 @@ jobs:
             --arg s "$SCRIPT" \
             --arg c "$CODE" \
             --argjson e "$CODE_EXPLANATION" \
+            --arg v "$VISUAL_RESULT" \
             --argjson d "$DURATION_FRAMES" \
             '{
               topic: $t,
               script: $s,
               code: $c,
               codeExplanation: $e,
+              visualResult: $v,
               audioFile: "voice.mp3",
               durationInFrames: $d
             }')
