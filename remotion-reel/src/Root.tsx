@@ -14,15 +14,44 @@ export const RemotionRoot: React.FC = () => {
       height={1920}
       defaultProps={{
         topic: "استخدام Provider في Flutter",
-        script: "في هذا الدرس نتعلم Provider...",
+        script: "في هذا الدرس نتعلم Provider.",
+        code: `void main() {
+  runApp(const MyApp());
+}
+
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const MaterialApp(
+      home: Scaffold(
+        body: Center(
+          child: Text("Hello Flutter"),
+        ),
+      ),
+    );
+  }
+}`,
+        codeExplanation: [
+          {
+            lines: [1, 2],
+            highlight: [1, 2],
+            explanation: "نبدأ تشغيل تطبيق Flutter باستخدام runApp.",
+          },
+          {
+            lines: [4, 5, 6],
+            highlight: [4, 5, 6],
+            explanation: "ننشئ الكلاس الرئيسي للتطبيق.",
+          },
+        ],
+        visualResult: "واجهة تطبيق Flutter بسيطة.",
         audioFile: "voice.mp3",
         durationInFrames: 900,
       }}
-      calculateMetadata={({ props }) => {
-        return {
-          durationInFrames: props.durationInFrames,
-        };
-      }}
+      calculateMetadata={({ props }) => ({
+        durationInFrames: props.durationInFrames,
+      })}
     />
   );
 };
