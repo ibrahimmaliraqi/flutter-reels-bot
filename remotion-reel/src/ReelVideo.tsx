@@ -1,4 +1,3 @@
-
 import React from "react";
 import {
   AbsoluteFill,
@@ -10,9 +9,18 @@ import {
   spring,
 } from "remotion";
 
+export type CodeExplanation = {
+  lines: number[];
+  explanation: string;
+  highlight: number[];
+};
+
 export type ReelProps = {
   topic: string;
   script: string;
+  code: string;
+  codeExplanation: CodeExplanation[];
+  visualResult?: string;
   audioFile: string;
   durationInFrames: number;
 };
@@ -21,49 +29,142 @@ const ORANGE = "#E8892B";
 const BLACK = "#141414";
 const PAPER = "#E3D9C3";
 const WHITE = "#F2EDDF";
+const MUTED = "#A9A9A9";
+
+const CodeLine: React.FC<{
+  number: number;
+  value: string;
+  active: boolean;
+}> = ({ number, value, active }) => {
+  const colorize = (line: string) => {
+    const parts = line.split(
+      /(\b(?:void|final|const|var|class|return|import|extends|async|await|true|false|null|Widget|String|int|double|if|else)\b|".*?"|'.*?'|\/\/.*)/g
+    );
+
+    return parts.map((part, index) => {
+      let color = "#E8E8E8";
+
+      if (/^(void|final|const|var|class|return|import|extends|async|await|if|else)$/.test(part)) {
+        color = "#C792EA";
+      } else if (/^(Widget|String|int|double)$/.test(part)) {
+        color = "#82AAFF";
+      } else if (/^".*?"$|^'.*?'$/.test(part)) {
+        color = "#C3E88D";
+      } else if (part.startsWith("//")) {
+        color = "#697B85";
+      } else if (/^(true|false|null)$/.test(part)) {
+        color = "#F78C6C";
+      }
+
+      return (
+        <span key={index} style={{ color }}>
+          {part}
+        </span>
+      );
+    });
+  };
+
+  return (
+    <div
+      style={{
+        display: "flex",
+        alignItems: "center",
+        minHeight: 39,
+        padding: "2px 12px",
+        background: active ? "rgba(232,137,43,0.22)" : "transparent",
+        borderLeft: active ? `4px solid ${ORANGE}` : "4px solid transparent",
+      }}
+    >
+      <span
+        style={{
+          width: 40,
+          flexShrink: 0,
+          color: active ? ORANGE : "#68717D",
+          fontSize: 18,
+          textAlign: "right",
+          marginRight: 18,
+        }}
+      >
+        {number}
+      </span>
+
+      <span
+        style={{
+          color: "#E8E8E8",
+          fontSize: 19,
+          fontFamily: "DejaVu Sans Mono, monospace",
+          whiteSpace: "pre",
+        }}
+      >
+        {colorize(value)}
+      </span>
+    </div>
+  );
+};
 
 export const ReelVideo: React.FC<ReelProps> = ({
   topic,
   script,
+  code,
+  codeExplanation = [],
+  visualResult,
   audioFile,
 }) => {
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
 
+  const progress = Math.min(1, frame / durationInFrames);
+
   const intro = spring({
     frame,
     fps,
-    config: { damping: 14, stiffness: 100 },
+    config: { damping: 15, stiffness: 90 },
   });
 
-  const titleY = interpolate(intro, [0, 1], [100, 0]);
+  const titleY = interpolate(intro, [0, 1], [90, 0]);
 
-  const progress = frame / durationInFrames;
+  const outro = interpolate(
+    frame,
+    [durationInFrames - fps * 2, durationInFrames],
+    [0, 1],
+    { extrapolateLeft: "clamp", extrapolateRight: "clamp" }
+  );
 
-  const words = script.trim().split(/\s+/).filter(Boolean);
-  const chunkSize = 9;
-  const chunks = [];
+  const codeLines = (code || "// Flutter Code").split("\n");
 
-  for (let i = 0; i < words.length; i += chunkSize) {
-    chunks.push(words.slice(i, i + chunkSize).join(" "));
-  }
+  const sections = codeExplanation.length
+    ? codeExplanation
+    : [
+        {
+          lines: codeLines.map((_, i) => i + 1),
+          highlight: [],
+          explanation: "دعونا نتعرف على هذا الكود خطوة بخطوة.",
+        },
+      ];
 
   const activeIndex = Math.min(
-    chunks.length - 1,
-    Math.floor(progress * chunks.length)
+    sections.length - 1,
+    Math.floor(progress * sections.length)
   );
 
-  const activeText = chunks[Math.max(0, activeIndex)] || script;
+  const activeSection = sections[Math.max(0, activeIndex)];
 
-  const sceneScale = interpolate(
-    frame % (fps * 4),
-    [0, fps * 4],
-    [1, 1.035]
+  const activeLines = new Set(
+    activeSection?.highlight?.length
+      ? activeSection.highlight
+      : activeSection?.lines || []
   );
 
-  const time = new Date(
-    Math.floor(frame / fps) * 1000
-  ).toISOString().substring(14, 19);
+  const seconds = Math.floor(frame / fps);
+  const time = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(
+    seconds % 60
+  ).padStart(2, "0")}`;
+
+  const phoneScale = spring({
+    frame: Math.max(0, frame - fps * 2),
+    fps,
+    config: { damping: 13, stiffness: 80 },
+  });
 
   return (
     <AbsoluteFill
@@ -76,27 +177,27 @@ export const ReelVideo: React.FC<ReelProps> = ({
     >
       <Audio src={staticFile(audioFile)} />
 
-      {/* Paper texture */}
+      {/* Background texture */}
       <AbsoluteFill
         style={{
           opacity: 0.12,
           backgroundImage:
             "radial-gradient(#141414 0.7px, transparent 0.7px)",
-          backgroundSize: "5px 5px",
+          backgroundSize: "6px 6px",
         }}
       />
 
-      {/* Decorative orange circle */}
+      {/* Decorative circle */}
       <div
         style={{
           position: "absolute",
-          width: 620,
-          height: 620,
+          width: 650,
+          height: 650,
           borderRadius: "50%",
-          backgroundColor: ORANGE,
-          top: 430,
-          left: -300,
-          opacity: 0.9,
+          background: ORANGE,
+          top: 850,
+          left: -400,
+          opacity: 0.8,
         }}
       />
 
@@ -104,26 +205,25 @@ export const ReelVideo: React.FC<ReelProps> = ({
       <div
         style={{
           position: "absolute",
-          top: 75,
+          top: 65,
           left: 65,
           right: 65,
           display: "flex",
           justifyContent: "space-between",
-          alignItems: "center",
           fontSize: 23,
           fontWeight: 900,
           letterSpacing: 1,
         }}
       >
-        <span>FLUTTER — MADE WITH A PROMPT</span>
-        <span style={{ color: ORANGE }}>●</span>
+        <span>FLUTTER / DEVELOPMENT</span>
+        <span style={{ color: ORANGE }}>● IM</span>
       </div>
 
       {/* Topic */}
       <div
         style={{
           position: "absolute",
-          top: 235,
+          top: 160,
           left: 65,
           right: 65,
           transform: `translateY(${titleY}px)`,
@@ -133,13 +233,13 @@ export const ReelVideo: React.FC<ReelProps> = ({
         <div
           style={{
             display: "inline-block",
-            backgroundColor: BLACK,
+            background: BLACK,
             color: WHITE,
-            padding: "12px 22px",
-            fontSize: 25,
+            padding: "10px 20px",
+            fontSize: 22,
             fontWeight: 900,
-            marginBottom: 30,
             transform: "rotate(-2deg)",
+            marginBottom: 20,
           }}
         >
           FLUTTER TUTORIAL
@@ -147,12 +247,11 @@ export const ReelVideo: React.FC<ReelProps> = ({
 
         <div
           style={{
-            fontSize: 88,
+            fontSize: 68,
             fontWeight: 1000,
-            lineHeight: 1.35,
+            lineHeight: 1.4,
             direction: "rtl",
             textAlign: "right",
-            wordBreak: "break-word",
           }}
         >
           {topic}
@@ -160,28 +259,103 @@ export const ReelVideo: React.FC<ReelProps> = ({
 
         <div
           style={{
-            width: 220,
-            height: 13,
-            backgroundColor: ORANGE,
-            marginTop: 28,
+            width: 180,
+            height: 10,
+            background: ORANGE,
+            marginTop: 18,
             marginLeft: "auto",
           }}
         />
       </div>
 
-      {/* Main animated card */}
+      {/* Code editor */}
       <div
         style={{
           position: "absolute",
+          top: 480,
+          left: 55,
+          right: 55,
+          height: 610,
+          background: "#171B24",
+          border: `4px solid ${BLACK}`,
+          boxShadow: "13px 15px 0px #141414",
+          overflow: "hidden",
+        }}
+      >
+        {/* Editor toolbar */}
+        <div
+          style={{
+            height: 60,
+            background: "#252B36",
+            display: "flex",
+            alignItems: "center",
+            padding: "0 20px",
+            gap: 10,
+          }}
+        >
+          <span style={{ color: "#FF5F57", fontSize: 24 }}>●</span>
+          <span style={{ color: "#FEBC2E", fontSize: 24 }}>●</span>
+          <span style={{ color: "#28C840", fontSize: 24 }}>●</span>
+
+          <span
+            style={{
+              color: "#C5CBD5",
+              fontSize: 18,
+              marginLeft: 18,
+            }}
+          >
+            main.dart
+          </span>
+
+          <span
+            style={{
+              marginLeft: "auto",
+              color: ORANGE,
+              fontSize: 17,
+              fontWeight: 900,
+            }}
+          >
+            DART
+          </span>
+        </div>
+
+        {/* Code */}
+        <div style={{ paddingTop: 16 }}>
+          {codeLines.slice(0, 14).map((line, index) => (
+            <CodeLine
+              key={index}
+              number={index + 1}
+              value={line || " "}
+              active={activeLines.has(index + 1)}
+            />
+          ))}
+        </div>
+
+        {codeLines.length > 14 && (
+          <div
+            style={{
+              padding: "12px 25px",
+              color: MUTED,
+              fontSize: 16,
+            }}
+          >
+            + {codeLines.length - 14} more lines
+          </div>
+        )}
+      </div>
+
+      {/* Explanation */}
+      <div
+        style={{
+          position: "absolute",
+          top: 1140,
           left: 65,
           right: 65,
-          bottom: 390,
-          minHeight: 400,
-          padding: 42,
-          backgroundColor: WHITE,
-          border: `5px solid ${BLACK}`,
-          boxShadow: "16px 18px 0px #141414",
-          transform: `scale(${sceneScale})`,
+          minHeight: 180,
+          background: WHITE,
+          border: `4px solid ${BLACK}`,
+          boxShadow: "9px 10px 0px #141414",
+          padding: 25,
           display: "flex",
           flexDirection: "column",
           justifyContent: "center",
@@ -189,48 +363,100 @@ export const ReelVideo: React.FC<ReelProps> = ({
       >
         <div
           style={{
-            fontSize: 23,
-            fontWeight: 900,
             color: ORANGE,
-            marginBottom: 25,
-            textAlign: "right",
-          }}
-        >
-          {`// LESSON ${String(activeIndex + 1).padStart(2, "0")}`}
-        </div>
-
-        <div
-          key={activeIndex}
-          style={{
-            fontSize: 53,
+            fontSize: 20,
             fontWeight: 900,
-            lineHeight: 1.7,
-            direction: "rtl",
+            marginBottom: 15,
             textAlign: "right",
           }}
         >
-          {activeText}
+          {`// STEP ${String(activeIndex + 1).padStart(2, "0")}`}
         </div>
 
         <div
           style={{
-            display: "flex",
-            justifyContent: "flex-end",
-            marginTop: 25,
+            fontSize: 29,
+            fontWeight: 900,
+            lineHeight: 1.6,
+            textAlign: "right",
+            direction: "rtl",
           }}
         >
-          <span
+          {activeSection?.explanation || "شرح هذا الجزء من الكود."}
+        </div>
+      </div>
+
+      {/* Phone preview */}
+      <div
+        style={{
+          position: "absolute",
+          top: 1390,
+          left: 65,
+          right: 65,
+          height: 300,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 30,
+          transform: `scale(${interpolate(phoneScale, [0, 1], [0.85, 1])})`,
+        }}
+      >
+        <div
+          style={{
+            width: 145,
+            height: 255,
+            border: `7px solid ${BLACK}`,
+            borderRadius: 28,
+            background: "#FFFFFF",
+            overflow: "hidden",
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 10,
+            boxShadow: "8px 9px 0px #141414",
+          }}
+        >
+          <div
             style={{
-              backgroundColor: ORANGE,
-              color: BLACK,
-              padding: "10px 25px",
-              fontSize: 22,
+              width: 45,
+              height: 6,
+              borderRadius: 10,
+              background: BLACK,
+              marginBottom: 20,
+            }}
+          />
+
+          <div
+            style={{
+              background: ORANGE,
+              width: 80,
+              height: 65,
+              borderRadius: 12,
+              marginBottom: 15,
+            }}
+          />
+
+          <div style={{ width: 85, height: 8, background: "#333", marginBottom: 8 }} />
+          <div style={{ width: 65, height: 7, background: "#AAA", marginBottom: 8 }} />
+          <div style={{ width: 75, height: 7, background: "#AAA" }} />
+        </div>
+
+        <div style={{ flex: 1, textAlign: "right", direction: "rtl" }}>
+          <div
+            style={{
+              fontSize: 24,
               fontWeight: 900,
-              transform: "rotate(-2deg)",
+              color: ORANGE,
+              marginBottom: 15,
             }}
           >
-            KEEP LEARNING
-          </span>
+            VISUAL RESULT
+          </div>
+
+          <div style={{ fontSize: 27, fontWeight: 900, lineHeight: 1.5 }}>
+            {visualResult || "هذه معاينة توضيحية لنتيجة الكود داخل التطبيق."}
+          </div>
         </div>
       </div>
 
@@ -238,24 +464,23 @@ export const ReelVideo: React.FC<ReelProps> = ({
       <div
         style={{
           position: "absolute",
-          bottom: 100,
+          bottom: 65,
           left: 65,
           right: 65,
         }}
       >
         <div
           style={{
-            height: 9,
-            backgroundColor: "#B7AD99",
-            marginBottom: 25,
-            overflow: "hidden",
+            height: 8,
+            background: "#B7AD99",
+            marginBottom: 20,
           }}
         >
           <div
             style={{
               height: "100%",
               width: `${progress * 100}%`,
-              backgroundColor: ORANGE,
+              background: ORANGE,
             }}
           />
         </div>
@@ -264,8 +489,7 @@ export const ReelVideo: React.FC<ReelProps> = ({
           style={{
             display: "flex",
             justifyContent: "space-between",
-            alignItems: "center",
-            fontSize: 25,
+            fontSize: 22,
             fontWeight: 900,
           }}
         >
@@ -274,6 +498,15 @@ export const ReelVideo: React.FC<ReelProps> = ({
           <span style={{ color: ORANGE }}>IM</span>
         </div>
       </div>
+
+      {/* Outro fade */}
+      <AbsoluteFill
+        style={{
+          background: BLACK,
+          opacity: outro * 0.9,
+          pointerEvents: "none",
+        }}
+      />
     </AbsoluteFill>
   );
 };
