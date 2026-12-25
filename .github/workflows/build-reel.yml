@@ -78,6 +78,7 @@ jobs:
             --text "$SCRIPT" \
             --out remotion-reel/public/voice.mp3
 
+      
       - name: حساب مدة الفيديو
         id: dur
         run: |
@@ -86,9 +87,13 @@ jobs:
             -of default=noprint_wrappers=1:nokey=1 \
             remotion-reel/public/voice.mp3)
 
-          FRAMES=$(python -c "import math; print(max(30, math.ceil(float('$SEC') * 30))")
+          FRAMES=$(python -c "import math; print(max(30, math.ceil(float('$SEC') * 30)))")
 
           echo "frames=$FRAMES" >> "$GITHUB_OUTPUT"
+
+          echo "Audio duration: $SEC seconds"
+          echo "Video frames: $FRAMES"
+
 
       - name: تثبيت حزم Remotion
         working-directory: remotion-reel
